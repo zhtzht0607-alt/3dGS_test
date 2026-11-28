@@ -8,8 +8,12 @@ serve.py
 # 大文件，部署不需要（419MB）
 point_cloud.ply
 
-# 拖拽部署用的打包副本（冗余，不提交）
-deploy/
+# 根目录开发文件（部署以 deploy/ 为准，不提交）
+/index.html
+/main.js
+/point_cloud.splat
+/_headers
+/vendor/
 
 # Python
 __pycache__/
