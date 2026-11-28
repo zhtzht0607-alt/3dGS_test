@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>卡车 3D 高斯溅射展示</title>
+  <style>
+    :root {
+      --accent: #4fc3f7;
+      --bg: #0d1117;
+      --panel-bg: rgba(17, 24, 39, 0.85);
+      --text: #e6edf3;
+      --muted: #8b98a5;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+      color: var(--text);
+    }
+
+    #container {
+      position: fixed;
+      inset: 0;
+      cursor: grab;
+    }
+    #container:active { cursor: grabbing; }
+
+    /* HUD 操作提示 */
+    #hud {
+      position: fixed;
+      left: 16px;
+      bottom: 16px;
+      padding: 12px 14px;
+      background: var(--panel-bg);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.8;
+      color: var(--muted);
+      backdrop-filter: blur(6px);
+      pointer-events: none;
+      user-select: none;
+    }
+    #hud b { color: var(--text); font-weight: 600; }
+    #hud .key {
+      display: inline-block;
+      min-width: 16px;
+      padding: 0 5px;
+      margin-right: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 4px;
+      font-size: 11px;
+      color: var(--text);
+      text-align: center;
+    }
+
+    /* 顶部标题 */
+    #title {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      padding: 10px 14px;
+      background: var(--panel-bg);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      backdrop-filter: blur(6px);
+      pointer-events: none;
+      user-select: none;
+    }
+    #title span { color: var(--muted); font-weight: 400; font-size: 12px; }
+
+    /* 重置视角按钮 */
+    #reset-btn {
+      position: fixed;
+      right: 16px;
+      top: 16px;
+      padding: 9px 16px;
+      background: var(--accent);
+      color: #04121c;
+      border: none;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    #reset-btn:hover { opacity: 0.85; }
+
+    /* 信息面板 */
+    #info-panel {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      width: 260px;
+      padding: 14px 16px;
+      background: var(--panel-bg);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-left: 3px solid var(--accent);
+      border-radius: 10px;
+      font-size: 13px;
+      backdrop-filter: blur(6px);
+      transform: translateX(120%);
+      transition: transform 0.25s ease;
+      pointer-events: auto;
+    }
+    #info-panel.show { transform: translateX(0); }
+    #info-panel h3 {
+      font-size: 15px;
+      margin-bottom: 8px;
+      color: var(--accent);
+    }
+    #info-panel .row {
+      display: flex;
+      justify-content: space-between;
+      padding: 3px 0;
+      color: var(--muted);
+    }
+    #info-panel .row b {
+      color: var(--text);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+    #info-panel .close {
+      position: absolute;
+      top: 8px;
+      right: 10px;
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 16px;
+      cursor: pointer;
+    }
+    #info-panel .close:hover { color: var(--text); }
+
+    /* 卡车上方标注按钮 */
+    #annotation-btn {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 5;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 2px solid var(--accent);
+      background: var(--panel-bg);
+      color: var(--accent);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      transform: translate(-50%, -50%);
+      backdrop-filter: blur(4px);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+    }
+    #annotation-btn:hover { background: var(--accent); color: #04121c; }
+
+    /* 描述菜单 */
+    #desc-menu {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 6;
+      width: 300px;
+      padding: 16px 18px;
+      background: var(--panel-bg);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-left: 3px solid var(--accent);
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.7;
+      backdrop-filter: blur(6px);
+      display: none;
+      transform: translate(-50%, 0);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    }
+    #desc-menu.show { display: block; }
+    #desc-menu h3 { font-size: 15px; color: var(--accent); margin-bottom: 8px; }
+    #desc-menu .desc { color: var(--text); }
+    #desc-menu .meta { color: var(--muted); font-size: 12px; margin-top: 10px; }
+    #desc-menu .close {
+      position: absolute;
+      top: 8px;
+      right: 10px;
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 16px;
+      cursor: pointer;
+    }
+    #desc-menu .close:hover { color: var(--text); }
+
+    /* 加载进度 */
+    #loading {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      background: var(--bg);
+      z-index: 10;
+      transition: opacity 0.4s ease;
+    }
+    #loading.hidden { opacity: 0; pointer-events: none; }
+    #loading .spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid rgba(255, 255, 255, 0.15);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #loading .label { font-size: 14px; color: var(--muted); }
+    #loading .bar-wrap {
+      width: 280px;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    #loading .bar {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: 3px;
+      transition: width 0.2s ease;
+    }
+  </style>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+      "gaussian-splats-3d": "https://cdn.jsdelivr.net/npm/@mkkellogg/gaussian-splats-3d@0.4.7/build/gaussian-splats-3d.module.min.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="container"></div>
+
+  <div id="title">卡车 3D 高斯溅射 <span>· point_cloud.splat</span></div>
+
+  <button id="reset-btn">重置视角</button>
+
+  <div id="hud">
+    <div><span class="key">拖拽</span><b>旋转视角</b></div>
+    <div><span class="key">滚轮</span><b>缩放</b></div>
+    <div><span class="key">右键</span><b>平移</b></div>
+    <div><span class="key">单击</span><b>点击卡车查看信息</b></div>
+  </div>
+
+  <div id="info-panel">
+    <button class="close" id="info-close" title="关闭">&times;</button>
+    <h3>卡车 Truck</h3>
+    <div class="row"><span>命中点 X</span><b id="info-x">—</b></div>
+    <div class="row"><span>命中点 Y</span><b id="info-y">—</b></div>
+    <div class="row"><span>命中点 Z</span><b id="info-z">—</b></div>
+    <div class="row"><span>距离相机</span><b id="info-dist">—</b></div>
+  </div>
+
+  <button id="annotation-btn">i</button>
+
+  <div id="desc-menu">
+    <button class="close" id="desc-close" title="关闭">&times;</button>
+    <h3>卡车信息</h3>
+    <p class="desc">这是一辆由 3D 高斯溅射（3D Gaussian Splatting）技术重建的卡车模型，可通过拖拽旋转、滚轮缩放、右键平移，从任意角度观察。</p>
+    <p class="meta">尺寸约 5.4m × 2.0m × 2.0m · 约 27 万个高斯点</p>
+  </div>
+
+  <div id="loading">
+    <div class="spinner"></div>
+    <div class="label" id="loading-label">正在加载卡车模型…</div>
+    <div class="bar-wrap"><div class="bar" id="loading-bar"></div></div>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# IDE
+.idea/
+*.iml
+
+# 本地开发服务器
+serve.py
+
+# 大文件，部署不需要（419MB）
+point_cloud.ply
+
+# 拖拽部署用的打包副本（冗余，不提交）
+deploy/
+
+# Python
+__pycache__/
+*.pyc
